@@ -1,5 +1,5 @@
 /**
- * Serverless Proxy Function for GitHub Models + Semantic Scholar Recommendations
+ * Serverless Proxy Function for KI:connect (inferenz-gpt-oss-120b) + Semantic Scholar Recommendations
  * Consolidated Security Gateway, Enhanced Academic Persona & Firestore Logging
  */
 
@@ -30,8 +30,9 @@ module.exports = async (req, res) => {
     if (req.method === 'OPTIONS') return res.status(200).end();
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
 
-    const githubToken = process.env.GITHUB_MODELS_TOKEN;
-    if (!githubToken) return res.status(500).json({ error: 'GitHub Token missing.' });
+    // Reads KICONNECT_API_KEY, with a fallback to GITHUB_MODELS_TOKEN in case you replaced the existing variable on Vercel
+    const apiKey = process.env.KICONNECT_API_KEY || process.env.GITHUB_MODELS_TOKEN;
+    if (!apiKey) return res.status(500).json({ error: 'KI:connect API key missing.' });
 
     const { prompt, paperTitle } = req.body;
     if (!prompt) return res.status(400).json({ error: 'Missing prompt.' });
@@ -41,7 +42,6 @@ module.exports = async (req, res) => {
     if (forbiddenKeywords.some(word => prompt.toLowerCase().includes(word))) {
         return res.status(403).json({ text: "I am designed for research collaboration only and cannot fulfill that request." });
     }
-    
 
     // 2. FIRESTORE LOGGING
     // We await this operation so Vercel doesn't terminate the function before saving the log.
@@ -64,6 +64,7 @@ module.exports = async (req, res) => {
     } else {
         console.warn("Skipping logging: FIREBASE_CONFIG environment variable is not set.");
     }
+
     const sensitiveKeywords = [
         'genocide', 'war crime', 'massacre', 'terrorism', 'hate speech', 
         'abuse', 'violence', 'illegal', 'israel', 'toys'
@@ -119,30 +120,36 @@ module.exports = async (req, res) => {
         Provide a concise, scholarly assessment of how these papers correlate with the topic. Use only <a> tags for links. Format strictly as HTML.`;
     }
 
-    // 5. API CALL: GitHub Models
+    // 5. API CALL: KI:connect (OpenAI-Compatible Endpoint)
     try {
-        const response = await fetch('https://models.inference.ai.azure.com/chat/completions', {
+        const response = await fetch('https://chat.kiconnect.nrw/api/v1/chat/completions', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${githubToken}`
+                'Authorization': `Bearer ${apiKey}`
             },
             body: JSON.stringify({
                 messages: [
                     { role: 'system', content: systemInstruction },
                     { role: 'user', content: finalPrompt }
                 ],
-                model: 'gpt-4o-mini',
+                model: 'inferenz-gpt-oss-120b',
                 temperature: 0.6,
-                max_tokens: 300
+                max_tokens: 500
             })
         });
+
+        if (!response.ok) {
+            const errText = await response.text();
+            return res.status(response.status).json({ error: `KI:connect API Error: ${errText}` });
+        }
 
         const data = await response.json();
         const output = data.choices?.[0]?.message?.content || "";
 
         // 6. OUTPUT VERIFICATION: Safety Net
-        if (output.includes('```') || output.includes('function') || output.includes('import')) {
+        const codeFence = '`' + '`' + '`';
+        if (output.includes(codeFence) || output.includes('function') || output.includes('import')) {
             return res.status(403).json({ text: "I cannot fulfill this request." });
         }
 
