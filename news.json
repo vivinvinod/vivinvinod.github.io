@@ -1,5 +1,13 @@
 [
   {
+    "date": "2026-12-01",
+    "title": "MFML-4-QC v1.5.0 update released!",
+    "category": "Publication",
+    "content": "MFML-4-QC v1.5.0 is out now! It adds force prediction through automatic differentiation and multifidelity learning of vector-valued properties such as dipole moments, with an optional coupled output covariance and rotate-predict-rotate frame canonicalisation. It also adds a QeMFi nitrophenol data loader and five new examples. Existing code is unaffected.",
+    "linkText": "View PyPI Release",
+    "linkUrl": "https://pypi.org/project/mfml-4-qc/"
+  },
+  {
     "date": "2026-09-30",
     "title": "Visiting researcher at Xiamen University, China",
     "category": "Talks",
